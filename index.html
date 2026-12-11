@@ -28,9 +28,14 @@
           <span class="dot" aria-hidden="true"></span>
           <span id="status-text">Ready</span>
         </div>
-        <button id="help-open" class="icon-btn" type="button" aria-label="How it works and settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 3.9" /><circle class="fill" cx="12" cy="17.2" r="1.1" /></svg>
-        </button>
+        <div class="topbar__actions">
+          <button id="net-open" class="icon-btn" type="button" aria-label="Scan this Wi-Fi for cameras">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 9.2a13.5 13.5 0 0 1 18.4 0" /><path d="M5.9 12.6a9 9 0 0 1 12.2 0" /><path d="M9 16a4.6 4.6 0 0 1 6 0" /><circle class="fill" cx="12" cy="19.2" r="1.3" /></svg>
+          </button>
+          <button id="help-open" class="icon-btn" type="button" aria-label="How it works and settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 3.9" /><circle class="fill" cx="12" cy="17.2" r="1.1" /></svg>
+          </button>
+        </div>
       </header>
 
       <div class="notices">
@@ -78,6 +83,39 @@
         </div>
       </section>
 
+      <section id="net" class="sheet" role="dialog" aria-modal="true" aria-labelledby="net-title" hidden>
+        <div class="sheet__panel">
+          <div class="sheet__head">
+            <h2 id="net-title">Wi-Fi scan</h2>
+            <button id="net-close" class="icon-btn" type="button" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <div class="sheet__body">
+            <p>Most hidden cameras send their video over Wi-Fi. This checks every device on the Wi-Fi you're connected to and points out the ones that act like cameras, even if they're hidden inside something or facing away.</p>
+
+            <div class="web-only net-web">
+              <p><strong>This needs the Android app.</strong> Browsers aren't allowed to see other devices on your Wi-Fi.</p>
+              <a class="primary-btn primary-btn--link" href="downloads/camera-detector.apk">Download the Android app (APK)</a>
+            </div>
+
+            <div class="app-only" hidden>
+              <button id="net-start" class="primary-btn" type="button">Scan this Wi-Fi</button>
+              <div id="net-progress" class="net-progress" hidden>
+                <div class="net-progress__bar"><span id="net-bar"></span></div>
+                <p id="net-phase" class="net-phase"></p>
+              </div>
+              <p id="net-summary" class="net-summary" aria-live="polite" hidden></p>
+              <ul id="net-results" class="net-results"></ul>
+            </div>
+
+            <h3>What it can't see</h3>
+            <p>Only devices on this Wi-Fi show up. A camera on a different network, one recording to a memory card with Wi-Fi off, or a guest network that hides devices from each other won't appear. Use Flash scan as well.</p>
+            <p class="fine">The scan only talks to devices on this Wi-Fi, and it only asks them what they are. Nothing is sent anywhere else.</p>
+          </div>
+        </div>
+      </section>
+
       <section id="help" class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
         <div class="sheet__panel">
           <div class="sheet__head">
@@ -109,6 +147,9 @@
               <li><strong>Glow map</strong> view shows exactly what reacted to your flash. <strong>Red filter</strong> makes small glints easier to spot by eye.</li>
               <li>Walk up to anything flagged. A real lens looks like a tiny dark circle (often 1–3 mm) that glints when light hits it.</li>
             </ul>
+
+            <h3>Wi-Fi scan (Android app)</h3>
+            <p>The Wi-Fi button at the top checks the network you're on for devices that act like cameras: ones that announce themselves as cameras, stream video, or come from camera makers. It finds cameras that Flash scan can't see.</p>
 
             <h3>Night-vision check</h3>
             <p>Many hidden cameras use infrared lights to see in the dark. Your eyes can't see them, but a phone camera can. Turn the room lights off, switch to the <strong>front camera</strong> (it often filters infrared less), and look for small purple or white glowing dots.</p>

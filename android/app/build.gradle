@@ -31,8 +31,8 @@ android {
         applicationId 'io.github.richyrach.cameradetector'
         minSdk 29
         targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 3
+        versionName '1.2.0'
     }
 
     signingConfigs {
@@ -69,4 +69,5 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
 }

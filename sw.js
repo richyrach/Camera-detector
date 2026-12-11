@@ -1,6 +1,6 @@
 // Offline support. Network first, so updates show up straight away when
 // online; the cached copy is used only when there's no connection.
-const CACHE = 'camera-detector-v2';
+const CACHE = 'camera-detector-v3';
 const ASSETS = [
   './',
   './index.html',

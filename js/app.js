@@ -31,6 +31,15 @@ const els = {
   introStart: $('intro-start'),
   help: $('help'),
   helpOpen: $('help-open'),
+  net: $('net'),
+  netOpen: $('net-open'),
+  netClose: $('net-close'),
+  netStart: $('net-start'),
+  netProgress: $('net-progress'),
+  netBar: $('net-bar'),
+  netPhase: $('net-phase'),
+  netSummary: $('net-summary'),
+  netResults: $('net-results'),
   helpClose: $('help-close'),
   optFlash: $('opt-flash'),
   optSound: $('opt-sound'),
@@ -956,11 +965,178 @@ function closeHelp() {
   els.helpOpen.focus();
 }
 
-/** The Android app's back button: close the help sheet first. */
+/** The Android app's back button: close an open sheet first. */
 window.cameraDetectorBack = () => {
+  if (!els.net.hidden) {
+    closeNet();
+    return true;
+  }
   if (els.help.hidden) return false;
   closeHelp();
   return true;
+};
+
+/* ── Wi-Fi scan (Android app only) ─────────────────────────── */
+
+const VERDICT_LABELS = {
+  likely: 'Likely camera',
+  possible: 'Could be a camera',
+  router: 'Your router',
+  other: 'Other device',
+};
+const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+const net = { running: false };
+
+function openNet() {
+  els.net.hidden = false;
+  els.netClose.focus();
+}
+
+function closeNet() {
+  els.net.hidden = true;
+  els.netOpen.focus();
+}
+
+function node(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text != null) n.textContent = text; // device-supplied text is never treated as markup
+  return n;
+}
+
+function setNetProgress(fraction, phase) {
+  const pct = Math.max(0, Math.min(1, Number(fraction) || 0)) * 100;
+  els.netBar.style.width = `${pct.toFixed(1)}%`;
+  if (typeof phase === 'string') els.netPhase.textContent = phase;
+}
+
+function showNetSummary(text) {
+  els.netSummary.hidden = !text;
+  els.netSummary.textContent = text ?? '';
+}
+
+function startNetScan() {
+  if (!android?.startNetworkScan) return;
+  if (net.running) {
+    android.stopNetworkScan();
+    els.netStart.disabled = true;
+    els.netStart.textContent = 'Stopping…';
+    return;
+  }
+  let reply;
+  try {
+    reply = JSON.parse(android.startNetworkScan());
+  } catch {
+    reply = { ok: false };
+  }
+  if (!reply.ok) {
+    const reasons = {
+      'no-wifi': "You're not connected to Wi-Fi. Connect to the room's Wi-Fi, then scan.",
+      busy: 'A scan is already running.',
+      'too-big': "This Wi-Fi network can't be scanned.",
+    };
+    showNetSummary(reasons[reply.reason] ?? "Couldn't start the scan.");
+    return;
+  }
+  net.running = true;
+  els.netStart.textContent = 'Stop scan';
+  els.netProgress.hidden = false;
+  setNetProgress(0, `Checking ${reply.hosts} addresses…`);
+  showNetSummary(null);
+  els.netResults.replaceChildren();
+}
+
+/** Only trust the shapes we expect from the app. */
+function cleanDevice(d) {
+  if (!d || typeof d.ip !== 'string' || !IPV4.test(d.ip)) return null;
+  const verdict = Object.hasOwn(VERDICT_LABELS, d.verdict) ? d.verdict : 'other';
+  const web = typeof d.web === 'string' && /^http:\/\/(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?\/$/.test(d.web) ? d.web : null;
+  return {
+    ip: d.ip,
+    verdict,
+    name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 120) : null,
+    evidence: Array.isArray(d.evidence) ? d.evidence.filter((t) => typeof t === 'string').slice(0, 8) : [],
+    ports: Array.isArray(d.ports) ? d.ports.filter((n) => Number.isInteger(n)).slice(0, 20) : [],
+    web,
+  };
+}
+
+function netItem(d) {
+  const li = node('li', 'net-item');
+  li.dataset.verdict = d.verdict;
+  const head = node('div', 'net-item__head');
+  head.append(node('span', 'net-chip', VERDICT_LABELS[d.verdict]), node('span', 'net-ip', d.ip));
+  li.append(head);
+  if (d.name) li.append(node('p', 'net-name', d.name));
+  if (d.evidence.length) {
+    const ul = node('ul', 'net-evidence');
+    for (const t of d.evidence) ul.append(node('li', null, t));
+    li.append(ul);
+  }
+  const meta = node('p', 'net-meta');
+  meta.append(node('span', null, d.ports.length ? `Open ports: ${d.ports.join(', ')}` : 'No camera ports open'));
+  if (d.web) {
+    const a = node('a', null, 'Open its web page');
+    a.href = d.web;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    meta.append(a);
+  }
+  li.append(meta);
+  return li;
+}
+
+function renderNet(list, final, info = {}) {
+  const devices = (Array.isArray(list) ? list : []).map(cleanDevice).filter(Boolean);
+  const flagged = devices.filter((d) => d.verdict === 'likely' || d.verdict === 'possible');
+  const rest = devices.filter((d) => d.verdict !== 'likely' && d.verdict !== 'possible');
+  const items = flagged.map(netItem);
+  if (rest.length) {
+    const details = node('details', 'net-others');
+    details.append(node('summary', null, `${rest.length} other device${rest.length === 1 ? '' : 's'}`));
+    const ul = node('ul', 'net-results');
+    ul.append(...rest.map(netItem));
+    details.append(ul);
+    const li = node('li');
+    li.append(details);
+    items.push(li);
+  }
+  els.netResults.replaceChildren(...items);
+  if (!final) return;
+
+  const likely = flagged.filter((d) => d.verdict === 'likely').length;
+  const possible = flagged.length - likely;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  let text;
+  if (!devices.length) {
+    text = 'No other devices answered. Some guest Wi-Fi networks hide devices from each other, so try Flash scan too.';
+  } else if (!flagged.length) {
+    text = `No camera-like devices among the ${plural(devices.length, 'device', 'devices')} on this Wi-Fi.`;
+  } else {
+    const parts = [];
+    if (likely) parts.push(plural(likely, 'likely camera', 'likely cameras'));
+    if (possible) parts.push(plural(possible, 'device that could be a camera', 'devices that could be cameras'));
+    text = `Found ${parts.join(' and ')} among ${plural(devices.length, 'device', 'devices')} on this Wi-Fi.`;
+  }
+  if (info.cancelled) text = `Scan stopped. ${text}`;
+  if (typeof info.error === 'string' && info.error) text = `${info.error} ${text}`;
+  showNetSummary(text);
+  if (likely) notifyFound();
+}
+
+window.cameraDetectorNet = (event) => {
+  if (!event || typeof event !== 'object') return;
+  if (event.type === 'progress') {
+    setNetProgress(event.fraction, event.phase);
+  } else if (event.type === 'devices') {
+    renderNet(event.devices, false);
+  } else if (event.type === 'done') {
+    net.running = false;
+    els.netStart.disabled = false;
+    els.netStart.textContent = 'Scan again';
+    els.netProgress.hidden = true;
+    renderNet(event.devices, true, event);
+  }
 };
 
 /* ── Wiring ────────────────────────────────────────────────── */
@@ -1013,12 +1189,19 @@ els.hint.addEventListener('click', () => {
 });
 
 els.helpOpen.addEventListener('click', openHelp);
+els.netOpen.addEventListener('click', openNet);
+els.netClose.addEventListener('click', closeNet);
+els.netStart.addEventListener('click', startNetScan);
+els.net.addEventListener('click', (e) => {
+  if (e.target === els.net) closeNet();
+});
 els.helpClose.addEventListener('click', closeHelp);
 els.help.addEventListener('click', (e) => {
   if (e.target === els.help) closeHelp();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !els.help.hidden) closeHelp();
+  if (e.key === 'Escape' && !els.net.hidden) closeNet();
+  else if (e.key === 'Escape' && !els.help.hidden) closeHelp();
 });
 
 els.video.addEventListener('resize', () => {
@@ -1042,6 +1225,7 @@ if (android) {
   // Already an app: hide "get the app" links. No offline cache needed either,
   // since the files are bundled inside the app.
   for (const el of document.querySelectorAll('.web-only')) el.hidden = true;
+  for (const el of document.querySelectorAll('.app-only')) el.hidden = false;
 } else if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

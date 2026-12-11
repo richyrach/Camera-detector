@@ -287,6 +287,93 @@ async function runAndroidShell(browser, base) {
   await context.close();
 }
 
+/** The Wi-Fi scan screen: website (needs the app) and app (simulated scan). */
+async function runWifiScan(browser, base, screenshot) {
+  // Website: no scan button, a link to the app instead.
+  const web = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await web.goto(base);
+  await web.click('#intro-start').catch(() => {});
+  await web.click('#net-open');
+  assert.equal(await web.isVisible('#net .net-web'), true, 'website shows the APK link');
+  assert.equal(await web.isVisible('#net-start'), false, 'website has no scan button');
+  await web.close();
+
+  // App: the bridge reports a scan of a small home network.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: screenshot ? 2 : 1 });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(fakeCamera, { torch: true, exposureLock: false, lens: LENS, lamp: LAMP });
+  await page.addInitScript(() => {
+    const devices = [
+      {
+        ip: '192.168.1.42',
+        name: 'Mini Spy Cam',
+        verdict: 'likely',
+        score: 100,
+        web: 'http://192.168.1.42/',
+        ports: [80, 554, 34567],
+        evidence: [
+          'Announces itself as a network camera (ONVIF)',
+          'Streams video (it answers on a video stream port, RTSP)',
+          'Port 34567 is open: used by cheap Wi-Fi cameras (XMeye)',
+        ],
+      },
+      {
+        ip: '192.168.1.57',
+        name: '<img src=x onerror="window.__pwned=1">',
+        verdict: 'possible',
+        score: 30,
+        web: 'javascript:alert(1)',
+        ports: [6668],
+        evidence: ["It's a Tuya smart-home device (port 6668): many cheap Wi-Fi spy cameras are Tuya inside"],
+      },
+      { ip: '192.168.1.1', name: 'router.lan', verdict: 'router', score: 0, web: 'http://192.168.1.1/', ports: [80], evidence: [] },
+      { ip: '192.168.1.23', name: 'HP LaserJet', verdict: 'other', score: 0, web: null, ports: [80], evidence: [] },
+    ];
+    window.__netCalls = 0;
+    window.AndroidBridge = {
+      startNetworkScan() {
+        window.__netCalls++;
+        const send = (e, ms) => setTimeout(() => window.cameraDetectorNet(e), ms);
+        send({ type: 'progress', fraction: 0.3, phase: 'Checking every address on this Wi-Fi…' }, 100);
+        send({ type: 'devices', devices: devices.slice(0, 2) }, 300);
+        send({ type: 'done', cancelled: false, error: null, devices }, 600);
+        return JSON.stringify({ ok: true, hosts: 253, address: '192.168.1.37' });
+      },
+      stopNetworkScan() {},
+      saveImage: () => true,
+      saveFile: () => true,
+    };
+  });
+  await page.goto(base);
+  await page.click('#intro-start').catch(() => {});
+  await page.click('#net-open');
+  assert.equal(await page.isVisible('#net .net-web'), false, 'app hides the APK link');
+  await page.click('#net-start');
+  await page.waitForFunction(() => /Found/.test(document.getElementById('net-summary').textContent), null, { timeout: 5000 });
+  const summary = await page.textContent('#net-summary');
+  assert.match(summary, /Found 1 likely camera and 1 device that could be a camera among 4 devices/);
+  const first = await page.$eval('.net-item', (li) => ({ verdict: li.dataset.verdict, text: li.textContent }));
+  assert.equal(first.verdict, 'likely');
+  assert.match(first.text, /Mini Spy Cam/);
+  assert.match(first.text, /ONVIF/);
+  // Device-supplied text is shown as text, never run as HTML, and bad links are dropped.
+  assert.equal(await page.$('#net-results img'), null, 'device name was turned into HTML');
+  assert.equal(await page.evaluate(() => window.__pwned), undefined);
+  assert.match(await page.textContent('#net-results'), /<img src=x/);
+  const links = await page.$$eval('#net-results a', (as) => as.map((a) => a.getAttribute('href')));
+  assert.deepEqual(links.filter((h) => !h.startsWith('http://192.168.1.')), [], `unsafe link: ${links}`);
+  assert.match(await page.textContent('.net-others summary'), /2 other devices/);
+  assert.equal(await page.textContent('#net-start'), 'Scan again');
+  if (screenshot) await page.screenshot({ path: path.join(screenshot, 'wifi-scan.png') });
+
+  assert.equal(await page.evaluate(() => window.cameraDetectorBack()), true, 'back closes the Wi-Fi sheet');
+  assert.equal(await page.isVisible('#net'), false);
+  assert.deepEqual(errors, [], 'page errors');
+  await context.close();
+}
+
 (async () => {
   const server = createServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -311,6 +398,13 @@ async function runAndroidShell(browser, base) {
       failed = true;
       console.log(`not ok - ${label}\n  ${err.message}`);
     }
+  }
+  try {
+    await runWifiScan(browser, base, screenshot);
+    console.log('ok - Wi-Fi scan screen (website asks for the app; app lists results safely)');
+  } catch (err) {
+    failed = true;
+    console.log(`not ok - Wi-Fi scan screen\n  ${err.message}`);
   }
   try {
     await runAndroidShell(browser, base);

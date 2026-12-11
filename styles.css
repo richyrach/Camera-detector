@@ -141,6 +141,11 @@ svg .fill {
   pointer-events: auto;
 }
 
+.topbar__actions {
+  display: flex;
+  gap: 10px;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -602,6 +607,154 @@ svg .fill {
 .sheet__body .fine {
   margin-top: 20px;
   font-size: 13px;
+}
+
+.primary-btn--link {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  margin: 4px 0 6px;
+}
+
+.net-web {
+  padding: 14px 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.net-web p {
+  margin: 0 0 12px;
+}
+
+.net-progress {
+  margin: 14px 0 4px;
+}
+
+.net-progress__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.net-progress__bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.net-phase {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.net-summary {
+  margin: 16px 0 10px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sheet__body .net-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.net-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.net-item[data-verdict="likely"] {
+  border-color: rgba(255, 61, 90, 0.6);
+  background: rgba(255, 61, 90, 0.08);
+}
+
+.net-item[data-verdict="possible"] {
+  border-color: rgba(255, 181, 71, 0.5);
+}
+
+.net-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.net-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.net-item[data-verdict="likely"] .net-chip {
+  background: var(--alert);
+  color: #fff;
+}
+
+.net-item[data-verdict="possible"] .net-chip {
+  background: var(--warn);
+  color: #2a1a00;
+}
+
+.net-ip {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.net-name {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.net-evidence {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.net-evidence li {
+  margin-bottom: 3px;
+}
+
+.net-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.net-others {
+  margin-top: 4px;
+}
+
+.net-others summary {
+  padding: 8px 0;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.net-others .net-results {
+  margin-top: 6px;
 }
 
 .secondary-btn {

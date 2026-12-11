@@ -25,9 +25,22 @@ What's left gets a red **Possible lens** marker.
 
 If the browser can't control the flashlight, the app falls back to **Spot scan**, which looks for tiny bright points in each frame. It's less selective, and works best with another light held right next to the camera, or in a dark room for the night-vision check below.
 
+## Wi-Fi scan (Android app)
+
+Most hidden cameras send their video over Wi-Fi, so the app can also check the network you're connected to, which finds cameras that are hidden inside something or facing away. It looks at every address on the Wi-Fi and:
+
+- **listens for devices announcing themselves**: ONVIF (the standard almost every IP camera speaks) and UPnP (which gives the maker and model);
+- **checks the ports cameras use**: video streaming (RTSP 554/8554), Dahua (37777), Hikvision (8000), TP-Link Tapo (2020), and the cheap XMeye (34567) and Tuya (6668) based cameras that most "spy cams" are;
+- **asks each device what it is**: its streaming server's name, its web page title, and the name the router knows it by.
+
+Each device is then rated **Likely camera**, **Could be a camera**, or **Other device**, with the reasons listed and a link to its web page if it has one. A scan takes about 15 seconds. Websites can't see other devices on your Wi-Fi, so this is only in the Android app.
+
+It can't see cameras on a different network, cameras recording to a memory card with Wi-Fi off, or devices on guest networks that hide devices from each other, so use Flash scan as well.
+
 ## Features
 
 - **Flash scan** (lit rooms), plus **Spot scan** as a fallback
+- **Wi-Fi scan** for camera-like devices on the network (Android app)
 - **Night-vision check**: switch to the front camera in a dark room to spot infrared LEDs, which show up as purple or white dots
 - Three views: **Normal**, **Red filter** (classic glint-spotting view) and **Glow map** (shows exactly what reacted to the flash)
 - Sensitivity slider, vibration and an optional beep on detection
@@ -38,11 +51,12 @@ If the browser can't control the flashlight, the app falls back to **Spot scan**
 
 ## Browser support
 
-| | Flash scan | Spot scan |
-|---|---|---|
-| Chrome / Edge / Samsung Internet on Android | ✅ | ✅ |
-| Safari and other iPhone browsers | only if the browser allows flashlight control | ✅ |
-| Desktop browsers | — (no flashlight) | ✅ |
+| | Flash scan | Spot scan | Wi-Fi scan |
+|---|---|---|---|
+| Android app (APK) | ✅ | ✅ | ✅ |
+| Chrome / Edge / Samsung Internet on Android | ✅ | ✅ | — (needs the app) |
+| Safari and other iPhone browsers | only if the browser allows flashlight control | ✅ | — |
+| Desktop browsers | — (no flashlight) | ✅ | — |
 
 The app checks what your browser supports and picks the right mode automatically.
 
@@ -56,7 +70,7 @@ The app checks what your browser supports and picks the right mode automatically
 
 Because the app isn't from the Play Store, Play Protect may warn that it doesn't recognise the developer. That's expected for apps you install yourself.
 
-Needs Android 10 or newer. Release 1.1.0, signing certificate SHA-256: `70:04:14:5a:99:e0:8c:35:50:bb:ab:d6:be:49:84:15:c3:e3:d0:76:01:85:e6:84:7e:87:22:f0:15:fe:79:57`.
+Needs Android 10 or newer. The app asks for the camera; the Wi-Fi scan uses network access, but only talks to devices on your own Wi-Fi. Release 1.2.0, signing certificate SHA-256: `70:04:14:5a:99:e0:8c:35:50:bb:ab:d6:be:49:84:15:c3:e3:d0:76:01:85:e6:84:7e:87:22:f0:15:fe:79:57`.
 
 ### Website (any phone)
 
@@ -103,6 +117,7 @@ Without that file the release APK is built unsigned. Updates must be signed with
 
 ```sh
 npm test           # unit tests for the detection maths (Node 18+)
+(cd android && ./gradlew testReleaseUnitTest)   # Wi-Fi scanner tests, incl. fake cameras on localhost
 npm run test:e2e   # full app in headless Chromium with a simulated camera + flashlight
 ```
 
@@ -120,6 +135,7 @@ manifest.webmanifest  home-screen install info
 icons/                app icons
 tests/                unit + end-to-end tests, local dev server
 android/              Android app (WebView wrapper around the web app)
+  …/net/NetworkScanner.java   the Wi-Fi scan (plain Java, unit tested)
 downloads/            the built APK
 ```
 
